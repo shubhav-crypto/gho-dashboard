@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EMEA Repeat GHO Initiative Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --sf-blue:#0070d2; --sf-blue-dark:#005fb2; --coral:#e84b3a;
+    --teal:#04b5a5; --amber:#f4b942; --purple:#9c56b8;
+    --green:#2eb886; --bg:#f3f2f2; --card:#ffffff;
+    --text:#181818; --muted:#6b6b6b; --border:#dddbda;
+    --positive:#2eb886; --negative:#e84b3a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Salesforce Sans','Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:13px;}
+
+  /* HEADER */
+  .dashboard-header{background:linear-gradient(135deg,#0070d2 0%,#005fb2 60%,#003d7a 100%);color:white;padding:18px 28px 14px;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+  .header-left h1{font-size:20px;font-weight:700;letter-spacing:-.3px;}
+  .header-left p{font-size:12px;opacity:.85;margin-top:3px;}
+  #headerDateRange{font-size:12px;opacity:.9;margin-top:2px;font-weight:600;}
+  .header-badge{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:5px 14px;font-size:11px;font-weight:600;backdrop-filter:blur(4px);white-space:nowrap;}
+
+  /* FILTER BAR */
+  .filter-bar{background:var(--card);border-bottom:1px solid var(--border);padding:10px 28px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .filter-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;}
+  .filter-select{padding:5px 28px 5px 10px;border:1px solid var(--border);border-radius:4px;font-size:12px;color:var(--text);background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b6b6b'/%3E%3C/svg%3E") no-repeat right 8px center;appearance:none;cursor:pointer;min-width:140px;}
+  .filter-select:focus{outline:2px solid var(--sf-blue);border-color:var(--sf-blue);}
+  .filter-divider{width:1px;height:28px;background:var(--border);flex-shrink:0;}
+
+  /* DATE RANGE PICKER */
+  .date-range-group{display:flex;align-items:center;gap:8px;background:#f8f8f8;border:1px solid var(--border);border-radius:6px;padding:5px 10px;}
+  .date-range-group label{font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;}
+  input[type="month"]{border:none;background:transparent;font-size:12px;font-family:inherit;color:var(--text);cursor:pointer;padding:1px 4px;outline:none;min-width:120px;}
+  input[type="month"]:focus{outline:2px solid var(--sf-blue);border-radius:3px;}
+  .date-sep{font-size:11px;color:var(--muted);font-weight:600;}
+  .presets{display:flex;gap:4px;align-items:center;}
+  .preset-btn{border:1px solid var(--border);background:white;color:var(--muted);border-radius:4px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;}
+  .preset-btn:hover{border-color:var(--sf-blue);color:var(--sf-blue);background:#f0f7ff;}
+  .preset-btn.active{background:var(--sf-blue);color:white;border-color:var(--sf-blue);}
+
+  .filter-reset{background:none;border:1px solid var(--sf-blue);color:var(--sf-blue);border-radius:4px;padding:5px 12px;font-size:11px;font-weight:600;cursor:pointer;margin-left:auto;white-space:nowrap;}
+  .filter-reset:hover{background:#e8f4ff;}
+
+  /* BODY */
+  .dashboard-body{padding:20px 28px;display:flex;flex-direction:column;gap:20px;}
+  .zone-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+  .zone-title::after{content:'';flex:1;height:1px;background:var(--border);}
+
+  /* KPI STRIP */
+  .kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+  .kpi-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:18px 20px 14px;position:relative;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06);transition:box-shadow .15s;}
+  .kpi-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.1);}
+  .kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;border-radius:8px 8px 0 0;}
+  .kpi-card.blue::before{background:var(--sf-blue);}
+  .kpi-card.coral::before{background:var(--coral);}
+  .kpi-card.teal::before{background:var(--teal);}
+  .kpi-card.green::before{background:var(--green);}
+  .kpi-label{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;}
+  .kpi-value{font-size:36px;font-weight:700;line-height:1.1;margin:8px 0 6px;}
+  .kpi-card.blue .kpi-value{color:var(--sf-blue);}
+  .kpi-card.coral .kpi-value{color:var(--coral);}
+  .kpi-card.teal .kpi-value{color:var(--teal);}
+  .kpi-card.green .kpi-value{color:var(--green);}
+  .kpi-delta{font-size:11px;font-weight:600;display:flex;align-items:center;gap:4px;}
+  .delta-good{color:var(--positive);}
+  .delta-neutral{color:var(--sf-blue);}
+  .delta-bad{color:var(--negative);}
+  .kpi-sub{font-size:10.5px;color:var(--muted);margin-top:4px;}
+
+  /* CHARTS */
+  .chart-row{display:grid;gap:16px;}
+  .chart-row-2{grid-template-columns:3fr 2fr;}
+  .chart-row-2-eq{grid-template-columns:1fr 1fr;}
+  .chart-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:18px 20px;box-shadow:0 1px 4px rgba(0,0,0,.06);display:flex;flex-direction:column;}
+  .chart-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.09);}
+  .chart-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;gap:8px;}
+  .chart-title{font-size:13px;font-weight:700;color:var(--text);}
+  .chart-subtitle{font-size:11px;color:var(--muted);margin-top:2px;}
+  .chart-badge{font-size:10px;font-weight:600;padding:3px 8px;border-radius:12px;white-space:nowrap;}
+  .badge-blue{background:#e8f4ff;color:var(--sf-blue);}
+  .badge-green{background:#e3f5ef;color:var(--green);}
+  .badge-coral{background:#fdecea;color:var(--coral);}
+  .chart-wrap{position:relative;flex:1;min-height:0;}
+  canvas{width:100%!important;}
+  .chart-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);}
+  .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+  .legend-line{width:16px;height:3px;border-radius:2px;flex-shrink:0;}
+  .launch-note{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted);padding:6px 10px;background:#fafafa;border-radius:4px;border:1px dashed var(--border);margin-top:8px;width:fit-content;}
+  .launch-note-dot{width:8px;height:8px;background:#9c56b8;border-radius:50%;}
+
+  /* NO DATA state */
+  .no-data-msg{display:none;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--muted);font-size:12px;gap:6px;}
+  .no-data-msg span{font-size:24px;}
+
+  /* TABLE */
+  .table-card{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06);}
+  .table-header-bar{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+  .table-title{font-size:13px;font-weight:700;}
+  .table-actions{display:flex;gap:8px;}
+  .table-btn{padding:5px 12px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:white;color:var(--muted);}
+  .table-btn.primary{background:var(--sf-blue);color:white;border-color:var(--sf-blue);}
+  table{width:100%;border-collapse:collapse;}
+  thead th{padding:9px 14px;text-align:left;font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;background:#fafafa;border-bottom:1px solid var(--border);white-space:nowrap;}
+  tbody tr{border-bottom:1px solid #f3f2f2;transition:background .1s;}
+  tbody tr:hover{background:#f8f9fa;}
+  tbody tr:last-child{border-bottom:none;}
+  tbody td{padding:9px 14px;font-size:12px;}
+  .status-pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:10.5px;font-weight:600;}
+  .status-resolved{background:#e3f5ef;color:var(--green);}
+  .status-open{background:#fff3cd;color:#7d5a00;}
+  .status-escalated{background:#fdecea;color:var(--coral);}
+  .intervened-yes{color:var(--green);font-weight:700;}
+  .origin-apac{color:var(--sf-blue);font-weight:600;}
+  .origin-amer{color:var(--amber);font-weight:600;}
+
+  /* FOOTER */
+  .dashboard-footer{padding:12px 28px;background:var(--card);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--muted);flex-wrap:wrap;gap:8px;}
+  .footer-managers{display:flex;gap:8px;flex-wrap:wrap;}
+  .manager-chip{padding:3px 10px;border-radius:12px;background:#f0f0f0;font-size:10px;font-weight:600;color:var(--muted);}
+
+  @media(max-width:900px){
+    .kpi-strip{grid-template-columns:repeat(2,1fr);}
+    .chart-row-2,.chart-row-2-eq{grid-template-columns:1fr;}
+    .date-range-group{flex-wrap:wrap;}
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="dashboard-header">
+  <div class="header-left">
+    <h1>📊 EMEA Signature Support · Repeat GHO Initiative</h1>
+    <p id="headerDateRange">Proactive management intervention tracking · Feb 2026 – May 2026</p>
+  </div>
+  <div class="header-badge">🌍 EMEA View · Last Refreshed: Jun 22, 2026</div>
+</div>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+  <span class="filter-label">Filters</span>
+
+  <!-- DATE RANGE PICKER -->
+  <div class="date-range-group">
+    <label>From</label>
+    <input type="month" id="fromMonth" min="2026-02" max="2026-05" value="2026-02">
+    <span class="date-sep">→</span>
+    <label>To</label>
+    <input type="month" id="toMonth" min="2026-02" max="2026-05" value="2026-05">
+  </div>
+
+  <!-- QUICK PRESETS -->
+  <div class="presets">
+    <span class="filter-label" style="margin-right:2px;">Quick:</span>
+    <button class="preset-btn" data-months="1">1M</button>
+    <button class="preset-btn" data-months="2">2M</button>
+    <button class="preset-btn" data-months="3">3M</button>
+    <button class="preset-btn active" data-months="4">4M</button>
+  </div>
+
+  <div class="filter-divider"></div>
+
+  <select class="filter-select" id="filterGranularity">
+    <option value="weekly">📅 Weekly View</option>
+    <option value="monthly">📅 Monthly View</option>
+  </select>
+
+  <select class="filter-select" id="filterManager">
+    <option value="all">👤 Manager: All</option>
+    <option value="Shubha V">👤 Shubha V</option>
+    <option value="Miraza A.A.B">👤 Miraza Ameer Ali Baig</option>
+    <option value="Sai Vikram K">👤 Sai Vikram Kinnera</option>
+    <option value="Rohit Kala">👤 Rohit Kala</option>
+    <option value="Nikhil Srivastava">👤 Nikhil Srivastava</option>
+    <option value="Jyothirmayee R">👤 Jyothirmayee Ramineni</option>
+  </select>
+
+  <select class="filter-select" id="filterRegion">
+    <option value="all">🌐 Origin: All Regions</option>
+    <option value="apac">🌏 APAC Only</option>
+    <option value="amer">🌎 AMER Only</option>
+  </select>
+
+  <button class="filter-reset" id="resetBtn">↺ Reset</button>
+</div>
+
+<div class="dashboard-body">
+
+  <!-- ZONE 1: KPI STRIP -->
+  <div>
+    <div class="zone-title">Zone 1 · Headline KPIs</div>
+    <div class="kpi-strip">
+      <div class="kpi-card blue">
+        <div class="kpi-label">Total GHOs Received</div>
+        <div class="kpi-value" id="kpi-total">3,847</div>
+        <div class="kpi-delta delta-neutral" id="kpi-total-delta">▲ 4.2% vs. prior period</div>
+        <div class="kpi-sub" id="kpi-total-sub">Avg 30+ per day across EMEA</div>
+      </div>
+      <div class="kpi-card coral">
+        <div class="kpi-label">Repeat GHOs Flagged (&gt;3)</div>
+        <div class="kpi-value" id="kpi-repeat">218</div>
+        <div class="kpi-delta delta-good" id="kpi-repeat-delta">▼ 31% vs. period start</div>
+        <div class="kpi-sub" id="kpi-repeat-sub">5.7% of total GHOs (was 8.2%)</div>
+      </div>
+      <div class="kpi-card teal">
+        <div class="kpi-label">Interventions Completed</div>
+        <div class="kpi-value" id="kpi-interventions">196</div>
+        <div class="kpi-delta delta-good" id="kpi-interventions-delta">▲ 89.9% coverage rate</div>
+        <div class="kpi-sub">By management team of 6</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">Post-Intervention Resolution</div>
+        <div class="kpi-value" id="kpi-resolution">82%</div>
+        <div class="kpi-delta delta-good" id="kpi-resolution-delta">▲ vs. 47% pre-initiative</div>
+        <div class="kpi-sub" id="kpi-resolution-sub">Avg +35 pp improvement</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ZONE 2: TREND ANALYSIS -->
+  <div>
+    <div class="zone-title">Zone 2 · Trend Analysis</div>
+    <div class="chart-row chart-row-2">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Total GHOs vs. Repeat GHOs</div>
+            <div class="chart-subtitle" id="subtitleA">Weekly trend · Feb – May 2026</div>
+          </div>
+          <span class="chart-badge badge-blue" id="badgeA">4-Month View</span>
+        </div>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="chartA"></canvas>
+          <div class="no-data-msg" id="noDataA"><span>📭</span>No data for selected range</div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-line" style="background:#0070d2"></div> Total GHOs (Left)</div>
+          <div class="legend-item"><div class="legend-line" style="background:#e84b3a"></div> Repeat GHOs &gt;3 (Right)</div>
+        </div>
+        <div class="launch-note"><div class="launch-note-dot"></div>▎ = Initiative Launch (Feb 17, 2026)</div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Repeat GHO Rate (%)</div>
+            <div class="chart-subtitle" id="subtitleB">% of total GHOs flagged as Repeat</div>
+          </div>
+          <span class="chart-badge badge-coral">Normalised</span>
+        </div>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="chartB"></canvas>
+          <div class="no-data-msg" id="noDataB"><span>📭</span>No data for selected range</div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#e84b3a"></div> Repeat Rate %</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#9c56b8;opacity:.5;border:2px dashed #9c56b8;background:transparent;"></div> Baseline 8.2%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ZONE 3: INTERVENTION EFFECTIVENESS -->
+  <div>
+    <div class="zone-title">Zone 3 · Intervention Effectiveness</div>
+    <div class="chart-row chart-row-2-eq" style="margin-bottom:16px;">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Avg Days to Resolution · Pre vs. Post</div>
+            <div class="chart-subtitle">Grouped by month · lower is better</div>
+          </div>
+          <span class="chart-badge badge-green">Impact</span>
+        </div>
+        <div class="chart-wrap" style="height:210px;">
+          <canvas id="chartC"></canvas>
+          <div class="no-data-msg" id="noDataC"><span>📭</span>No data for selected range</div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#f4b942"></div> Pre-Intervention</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#04b5a5"></div> Post-Intervention</div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Interventions by Manager</div>
+            <div class="chart-subtitle">Stacked by month</div>
+          </div>
+          <span class="chart-badge badge-blue">Team</span>
+        </div>
+        <div class="chart-wrap" style="height:210px;">
+          <canvas id="chartD"></canvas>
+          <div class="no-data-msg" id="noDataD"><span>📭</span>No data for selected range</div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#0070d2"></div> Shubha V</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#e84b3a"></div> Miraza</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#04b5a5"></div> Sai Vikram</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#f4b942"></div> Rohit</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#9c56b8"></div> Nikhil</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#2eb886"></div> Jyothirmayee</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-row chart-row-2-eq">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Repeat GHO Origin: APAC vs. AMER</div>
+            <div class="chart-subtitle" id="subtitleE">Cumulative split for selected period</div>
+          </div>
+          <span class="chart-badge badge-blue">Origin</span>
+        </div>
+        <div class="chart-wrap" style="height:210px;display:flex;align-items:center;justify-content:center;">
+          <canvas id="chartE" style="max-width:240px;max-height:210px;"></canvas>
+          <div class="no-data-msg" id="noDataE"><span>📭</span>No data for selected range</div>
+        </div>
+        <div class="chart-legend" style="justify-content:center;" id="legendE">
+          <div class="legend-item"><div class="legend-dot" style="background:#0070d2"></div> APAC · <span id="pctAPAC">61</span>%</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#f4b942"></div> AMER · <span id="pctAMER">39</span>%</div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Time-to-Resolution Trend</div>
+            <div class="chart-subtitle">Avg days · Pre vs. Post · Monthly</div>
+          </div>
+          <span class="chart-badge badge-green">ROI</span>
+        </div>
+        <div class="chart-wrap" style="height:210px;">
+          <canvas id="chartF"></canvas>
+          <div class="no-data-msg" id="noDataF"><span>📭</span>No data for selected range</div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#f4b942"></div> Pre-Intervention</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#04b5a5"></div> Post-Intervention</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ZONE 4: DETAIL TABLE -->
+  <div>
+    <div class="zone-title">Zone 4 · Case-Level Detail</div>
+    <div class="table-card">
+      <div class="table-header-bar">
+        <div class="table-title" id="tableTitle">Repeat GHO Case Log · Showing 6 of 218</div>
+        <div class="table-actions">
+          <button class="table-btn">🔍 Search</button>
+          <button class="table-btn">⬇ Export CSV</button>
+          <button class="table-btn primary">📋 View All</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Case ID</th><th>Account</th><th>Origin</th>
+            <th>GHO Count</th><th>Manager</th><th>Intervention Date</th>
+            <th>Intervened?</th><th>Status</th><th>Days Open</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td><strong>CS-00184221</strong></td><td>Acme Corp</td><td><span class="origin-apac">APAC</span></td><td><strong>7</strong></td><td>Shubha V</td><td>Mar 4, 2026</td><td><span class="intervened-yes">✔ Yes</span></td><td><span class="status-pill status-resolved">Resolved</span></td><td>18</td></tr>
+          <tr><td><strong>CS-00191047</strong></td><td>TechNova Ltd</td><td><span class="origin-amer">AMER</span></td><td><strong>5</strong></td><td>Rohit Kala</td><td>Mar 12, 2026</td><td><span class="intervened-yes">✔ Yes</span></td><td><span class="status-pill status-resolved">Resolved</span></td><td>22</td></tr>
+          <tr><td><strong>CS-00203885</strong></td><td>GlobalStream Inc</td><td><span class="origin-apac">APAC</span></td><td><strong>9</strong></td><td>Nikhil Srivastava</td><td>Apr 1, 2026</td><td><span class="intervened-yes">✔ Yes</span></td><td><span class="status-pill status-resolved">Resolved</span></td><td>11</td></tr>
+          <tr><td><strong>CS-00218440</strong></td><td>Sapphire Systems</td><td><span class="origin-amer">AMER</span></td><td><strong>4</strong></td><td>Jyothirmayee R</td><td>Apr 19, 2026</td><td><span class="intervened-yes">✔ Yes</span></td><td><span class="status-pill status-open">Open</span></td><td>34</td></tr>
+          <tr><td><strong>CS-00229017</strong></td><td>Meridian Partners</td><td><span class="origin-apac">APAC</span></td><td><strong>6</strong></td><td>Sai Vikram K</td><td>May 3, 2026</td><td><span class="intervened-yes">✔ Yes</span></td><td><span class="status-pill status-resolved">Resolved</span></td><td>9</td></tr>
+          <tr><td><strong>CS-00241773</strong></td><td>Vertex Holdings</td><td><span class="origin-apac">APAC</span></td><td><strong>4</strong></td><td>Miraza Ameer Ali</td><td>May 21, 2026</td><td><span class="intervened-yes">✔ Yes</span></td><td><span class="status-pill status-escalated">Escalated</span></td><td>41</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<div class="dashboard-footer">
+  <span>📊 EMEA Signature Support · Management Initiative Dashboard · Data refreshed daily at 08:00 UTC</span>
+  <div class="footer-managers">
+    <span style="font-weight:600;color:var(--muted);font-size:10px;">MANAGEMENT TEAM:</span>
+    <span class="manager-chip">Shubha V</span>
+    <span class="manager-chip">Miraza Ameer Ali Baig</span>
+    <span class="manager-chip">Sai Vikram Kinnera</span>
+    <span class="manager-chip">Rohit Kala</span>
+    <span class="manager-chip">Nikhil Srivastava</span>
+    <span class="manager-chip">Jyothirmayee Ramineni</span>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  FULL DATASET — Feb 2026 → May 2026 (16 weeks)
+// ═══════════════════════════════════════════════
+const MONTHS = [
+  { key:'2026-02', label:'February',  shortLabel:'Feb' },
+  { key:'2026-03', label:'March',     shortLabel:'Mar' },
+  { key:'2026-04', label:'April',     shortLabel:'Apr' },
+  { key:'2026-05', label:'May',       shortLabel:'May' }
+];
+
+// Weekly data (4 weeks per month, index 0-15)
+const WEEKS = [
+  { label:'Feb W1', monthIdx:0 }, { label:'Feb W2', monthIdx:0 },
+  { label:'Feb W3', monthIdx:0 }, { label:'Feb W4', monthIdx:0 },
+  { label:'Mar W1', monthIdx:1 }, { label:'Mar W2', monthIdx:1 },
+  { label:'Mar W3', monthIdx:1 }, { label:'Mar W4', monthIdx:1 },
+  { label:'Apr W1', monthIdx:2 }, { label:'Apr W2', monthIdx:2 },
+  { label:'Apr W3', monthIdx:2 }, { label:'Apr W4', monthIdx:2 },
+  { label:'May W1', monthIdx:3 }, { label:'May W2', monthIdx:3 },
+  { label:'May W3', monthIdx:3 }, { label:'May W4', monthIdx:3 }
+];
+
+const WEEKLY = {
+  totalGHOs:  [218,225,231,240, 242,238,245,250, 249,252,258,261, 255,260,264,259],
+  repeatGHOs: [18, 21, 23, 22,  20, 18, 17, 15,  14, 13, 12, 11,  10,  9,  8,  7],
+  repeatRate: [8.3,9.3,10.0,9.2, 8.3,7.6,6.9,6.0, 5.6,5.2,4.7,4.2, 3.9,3.5,3.0,2.7]
+};
+
+// Monthly data (index 0=Feb, 1=Mar, 2=Apr, 3=May)
+const MONTHLY = {
+  pre:  [38, 36, 34, 33],
+  post: [22, 18, 15, 12],
+  apac: [30, 35, 37, 31],
+  amer: [21, 18, 17, 29],
+  managers: {
+    'Shubha V':          [7, 9, 8, 7],
+    'Miraza A.A.B':      [5, 7, 8, 6],
+    'Sai Vikram K':      [6, 8, 7, 8],
+    'Rohit Kala':        [4, 6, 7, 5],
+    'Nikhil Srivastava': [5, 7, 6, 7],
+    'Jyothirmayee R':    [4, 5, 6, 6]
+  }
+};
+
+const MANAGER_COLORS = {
+  'Shubha V':'#0070d2','Miraza A.A.B':'#e84b3a','Sai Vikram K':'#04b5a5',
+  'Rohit Kala':'#f4b942','Nikhil Srivastava':'#9c56b8','Jyothirmayee R':'#2eb886'
+};
+
+const INITIATIVE_LAUNCH_WEEK = 2; // Feb W3 (index 2)
+
+// ═══════════════════════════════════════════════
+//  CHART INSTANCES
+// ═══════════════════════════════════════════════
+const gridColor = 'rgba(0,0,0,0.06)';
+const tickFont  = { size: 10, family: 'Segoe UI, Arial' };
+const tooltipBase = {
+  backgroundColor:'#fff', titleColor:'#181818', bodyColor:'#6b6b6b',
+  borderColor:'#dddbda', borderWidth:1, padding:10,
+  titleFont:{size:12,weight:'bold'}, bodyFont:{size:11}
+};
+
+let chartA, chartB, chartC, chartD, chartE, chartF;
+
+function makeChart(id, config) {
+  const ctx = document.getElementById(id).getContext('2d');
+  return new Chart(ctx, config);
+}
+
+// ── Chart A ──
+chartA = makeChart('chartA', {
+  type: 'line',
+  data: { labels:[], datasets:[
+    { label:'Total GHOs', data:[], borderColor:'#0070d2', backgroundColor:'rgba(0,112,210,0.07)',
+      fill:true, tension:0.35, pointRadius:3, pointBackgroundColor:'#0070d2', yAxisID:'y', borderWidth:2.5 },
+    { label:'Repeat GHOs', data:[], borderColor:'#e84b3a', backgroundColor:'rgba(232,75,58,0.08)',
+      fill:true, tension:0.35, pointRadius:3, pointBackgroundColor:'#e84b3a', yAxisID:'y1', borderWidth:2.5 }
+  ]},
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    animation:{duration:400, easing:'easeOutQuart'},
+    plugins:{ legend:{display:false}, tooltip:{...tooltipBase} },
+    scales:{
+      x:{ grid:{color:gridColor}, ticks:{font:tickFont,color:'#6b6b6b',maxRotation:45} },
+      y:{ position:'left', grid:{color:gridColor}, ticks:{font:tickFont,color:'#0070d2'},
+          title:{display:true,text:'Total GHOs',font:{size:10},color:'#0070d2'} },
+      y1:{ position:'right', grid:{drawOnChartArea:false}, ticks:{font:tickFont,color:'#e84b3a'},
+           title:{display:true,text:'Repeat GHOs',font:{size:10},color:'#e84b3a'} }
+    }
+  }
+});
+
+// ── Chart B ──
+chartB = makeChart('chartB', {
+  type:'line',
+  data:{ labels:[], datasets:[{
+    label:'Repeat Rate %', data:[], borderColor:'#e84b3a',
+    backgroundColor:(ctx)=>{
+      const g = ctx.chart.ctx.createLinearGradient(0,0,0,200);
+      g.addColorStop(0,'rgba(232,75,58,0.25)'); g.addColorStop(1,'rgba(232,75,58,0.01)');
+      return g;
+    },
+    fill:true, tension:0.4, pointRadius:2.5, pointBackgroundColor:'#e84b3a', borderWidth:2.5
+  }]},
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    animation:{duration:400},
+    plugins:{ legend:{display:false}, tooltip:{...tooltipBase, callbacks:{label:c=>` ${c.parsed.y}%`}} },
+    scales:{
+      x:{ grid:{color:gridColor}, ticks:{font:{size:9},color:'#6b6b6b',maxRotation:45} },
+      y:{ grid:{color:gridColor}, ticks:{font:tickFont,color:'#6b6b6b',callback:v=>v+'%'}, min:0, max:12 }
+    }
+  }
+});
+
+// ── Chart C ──
+chartC = makeChart('chartC', {
+  type:'bar',
+  data:{ labels:[], datasets:[
+    { label:'Pre-Intervention (avg days)', data:[], backgroundColor:'#f4b942', borderRadius:5, borderSkipped:false },
+    { label:'Post-Intervention (avg days)', data:[], backgroundColor:'#04b5a5', borderRadius:5, borderSkipped:false }
+  ]},
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    animation:{duration:400},
+    plugins:{legend:{display:false},tooltip:{...tooltipBase,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y}d`}}},
+    scales:{
+      x:{grid:{color:gridColor},ticks:{font:tickFont,color:'#6b6b6b'}},
+      y:{grid:{color:gridColor},ticks:{font:tickFont,color:'#6b6b6b',callback:v=>v+'d'},
+         title:{display:true,text:'Avg Days',font:{size:10},color:'#6b6b6b'}}
+    }
+  }
+});
+
+// ── Chart D ──
+chartD = makeChart('chartD', {
+  type:'bar',
+  data:{ labels:[], datasets: Object.entries(MANAGER_COLORS).map(([name,color])=>({
+    label:name, data:[], backgroundColor:color, borderRadius:2
+  }))},
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    animation:{duration:400},
+    plugins:{legend:{display:false},tooltip:{...tooltipBase}},
+    scales:{
+      x:{stacked:true,grid:{color:gridColor},ticks:{font:tickFont,color:'#6b6b6b'}},
+      y:{stacked:true,grid:{color:gridColor},ticks:{font:tickFont,color:'#6b6b6b'},
+         title:{display:true,text:'Interventions',font:{size:10},color:'#6b6b6b'}}
+    }
+  }
+});
+
+// ── Chart E ──
+chartE = makeChart('chartE', {
+  type:'doughnut',
+  data:{ labels:['APAC','AMER'], datasets:[{
+    data:[133,85], backgroundColor:['#0070d2','#f4b942'],
+    borderColor:['#fff','#fff'], borderWidth:3, hoverOffset:6
+  }]},
+  options:{
+    responsive:true, maintainAspectRatio:true, cutout:'68%',
+    animation:{animateRotate:true,duration:600},
+    plugins:{
+      legend:{display:false},
+      tooltip:{...tooltipBase,callbacks:{label:c=>{
+        const total=c.dataset.data.reduce((a,b)=>a+b,0);
+        return ` ${c.label}: ${c.parsed} cases (${Math.round(c.parsed/total*100)}%)`;
+      }}}
+    }
+  }
+});
+
+// ── Chart F ──
+chartF = makeChart('chartF', {
+  type:'line',
+  data:{ labels:[], datasets:[
+    { label:'Pre-Intervention Avg Days', data:[], borderColor:'#f4b942',
+      backgroundColor:'rgba(244,185,66,0.1)', fill:false, tension:0.3,
+      pointRadius:5, pointBackgroundColor:'#f4b942', borderWidth:2.5, borderDash:[5,3] },
+    { label:'Post-Intervention Avg Days', data:[], borderColor:'#04b5a5',
+      backgroundColor:'rgba(4,181,165,0.12)', fill:true, tension:0.3,
+      pointRadius:5, pointBackgroundColor:'#04b5a5', borderWidth:2.5 }
+  ]},
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    animation:{duration:400},
+    plugins:{legend:{display:false},tooltip:{...tooltipBase,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y} days`}}},
+    scales:{
+      x:{grid:{color:gridColor},ticks:{font:tickFont,color:'#6b6b6b'}},
+      y:{grid:{color:gridColor},ticks:{font:tickFont,color:'#6b6b6b',callback:v=>v+'d'},min:0}
+    }
+  }
+});
+
+// ═══════════════════════════════════════════════
+//  FILTER LOGIC
+// ═══════════════════════════════════════════════
+const fromEl   = document.getElementById('fromMonth');
+const toEl     = document.getElementById('toMonth');
+const granEl   = document.getElementById('filterGranularity');
+const mgrEl    = document.getElementById('filterManager');
+const regionEl = document.getElementById('filterRegion');
+
+function monthKeyToIdx(key) { return MONTHS.findIndex(m => m.key === key); }
+
+function applyFilter() {
+  const fromIdx   = monthKeyToIdx(fromEl.value);
+  const toIdx     = monthKeyToIdx(toEl.value);
+  const granularity = granEl.value;
+  const selMgr    = mgrEl.value;
+  const selRegion = regionEl.value;
+
+  // Guard
+  if (fromIdx < 0 || toIdx < 0 || fromIdx > toIdx) return;
+
+  // ── Filtered month indices ──
+  const monthIdxs = [];
+  for (let i = fromIdx; i <= toIdx; i++) monthIdxs.push(i);
+
+  // ── Filtered week indices ──
+  const weekIdxs = WEEKS
+    .map((w,i) => ({ ...w, i }))
+    .filter(w => w.monthIdx >= fromIdx && w.monthIdx <= toIdx)
+    .map(w => w.i);
+
+  // ── LABELS ──
+  const fromLabel = MONTHS[fromIdx].shortLabel;
+  const toLabel   = MONTHS[toIdx].shortLabel;
+  const rangeStr  = fromIdx === toIdx
+    ? `${MONTHS[fromIdx].label} 2026`
+    : `${fromLabel} – ${toLabel} 2026`;
+
+  // update header & subtitles
+  document.getElementById('headerDateRange').textContent =
+    `Proactive management intervention tracking · ${rangeStr}`;
+  document.getElementById('subtitleA').textContent =
+    `${granularity === 'monthly' ? 'Monthly' : 'Weekly'} trend · ${rangeStr}`;
+  document.getElementById('subtitleB').textContent =
+    `% of total GHOs flagged as Repeat · ${rangeStr}`;
+  document.getElementById('subtitleE').textContent =
+    `Cumulative split · ${rangeStr}`;
+
+  const monthCount = monthIdxs.length;
+  document.getElementById('badgeA').textContent =
+    `${monthCount}-Month View`;
+
+  // update preset buttons highlight
+  document.querySelectorAll('.preset-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.dataset.months) === monthCount);
+  });
+
+  // ── MANAGER FILTER for Chart D ──
+  const activeMgrs = selMgr === 'all'
+    ? Object.keys(MANAGER_COLORS)
+    : [selMgr];
+
+  // ── REGION FACTOR for repeat / apac / amer ──
+  const regionFactors = { all:1, apac:0.61, amer:0.39 };
+  const rf = regionFactors[selRegion] || 1;
+
+  // ── Weekly data (with region scaling) ──
+  const wLabels     = weekIdxs.map(i => WEEKS[i].label);
+  const wTotal      = weekIdxs.map(i => Math.round(WEEKLY.totalGHOs[i] * rf));
+  const wRepeat     = weekIdxs.map(i => Math.round(WEEKLY.repeatGHOs[i] * rf));
+  const wRate       = weekIdxs.map(i => parseFloat((WEEKLY.repeatRate[i] * rf).toFixed(1)));
+
+  // ── Monthly data (with region scaling) ──
+  const mLabels   = monthIdxs.map(i => MONTHS[i].label);
+  const mPre      = monthIdxs.map(i => MONTHLY.pre[i]);
+  const mPost     = monthIdxs.map(i => MONTHLY.post[i]);
+  const mAPAC     = monthIdxs.map(i => Math.round(MONTHLY.apac[i] * (selRegion==='amer'?0:1)));
+  const mAMER     = monthIdxs.map(i => Math.round(MONTHLY.amer[i] * (selRegion==='apac'?0:1)));
+  const totalAPAC = mAPAC.reduce((a,b)=>a+b,0);
+  const totalAMER = mAMER.reduce((a,b)=>a+b,0);
+
+  // ── KPIs ──
+  const totalGHOs     = wTotal.reduce((a,b)=>a+b,0);
+  const totalRepeat   = wRepeat.reduce((a,b)=>a+b,0);
+  const totalInterv   = activeMgrs.reduce((sum,mgr)=>{
+    return sum + monthIdxs.reduce((s,i)=> s + (MONTHLY.managers[mgr]?.[i]||0), 0);
+  }, 0);
+  const avgPost       = monthIdxs.length
+    ? Math.round(monthIdxs.map(i=>MONTHLY.post[i]).reduce((a,b)=>a+b,0) / monthIdxs.length)
+    : 0;
+  const avgPre        = monthIdxs.length
+    ? Math.round(monthIdxs.map(i=>MONTHLY.pre[i]).reduce((a,b)=>a+b,0) / monthIdxs.length)
+    : 0;
+  const resolutionPct = avgPre > 0 ? Math.round((1 - avgPost/avgPre)*100 + 47) : 0;
+  const repeatRate1st = wRate.length ? wRate[0] : 0;
+  const repeatRateLst = wRate.length ? wRate[wRate.length-1] : 0;
+  const rateChg       = (repeatRate1st - repeatRateLst).toFixed(1);
+
+  // Update KPI DOM
+  document.getElementById('kpi-total').textContent        = totalGHOs.toLocaleString();
+  document.getElementById('kpi-total-sub').textContent    = `Avg ${Math.round(totalGHOs/(monthIdxs.length*4.3))} per day across EMEA`;
+  document.getElementById('kpi-repeat').textContent       = totalRepeat.toLocaleString();
+  document.getElementById('kpi-repeat-delta').textContent = rateChg > 0
+    ? `▼ ${rateChg}pp rate drop over period` : '— Stable';
+  document.getElementById('kpi-repeat-sub').textContent   = totalGHOs
+    ? `${(totalRepeat/totalGHOs*100).toFixed(1)}% of total GHOs` : '—';
+  document.getElementById('kpi-interventions').textContent = totalInterv.toLocaleString();
+  document.getElementById('kpi-interventions-delta').textContent =
+    totalRepeat ? `▲ ${Math.round(totalInterv/totalRepeat*100)}% coverage rate` : '—';
+  document.getElementById('kpi-resolution').textContent    = resolutionPct + '%';
+  document.getElementById('kpi-resolution-delta').textContent =
+    `▲ vs. ${Math.round(47*rf)}% pre-initiative`;
+  document.getElementById('kpi-resolution-sub').textContent =
+    `Avg ${avgPre - avgPost}d saved per case`;
+
+  // ── Use monthly labels when granularity=monthly ──
+  let labelsAB, dataABtotal, dataABrepeat, dataABrate;
+  if (granularity === 'monthly') {
+    labelsAB    = mLabels;
+    dataABtotal = monthIdxs.map(mi =>
+      WEEKS.filter(w=>w.monthIdx===mi).reduce((s,_,j)=>{
+        const wi = WEEKS.findIndex((w,idx)=>w.monthIdx===mi) + j;
+        return s + Math.round(WEEKLY.totalGHOs[wi]*rf);
+      },0));
+    dataABrepeat= monthIdxs.map(mi =>
+      WEEKS.filter(w=>w.monthIdx===mi).reduce((s,_,j)=>{
+        const wi = WEEKS.findIndex((w,idx)=>w.monthIdx===mi) + j;
+        return s + Math.round(WEEKLY.repeatGHOs[wi]*rf);
+      },0));
+    dataABrate  = monthIdxs.map(mi => {
+      const ws = WEEKS.reduce((arr,w,i)=>{ if(w.monthIdx===mi) arr.push(i); return arr; },[]);
+      return parseFloat((ws.reduce((s,i)=>s+WEEKLY.repeatRate[i],0)/ws.length*rf).toFixed(1));
+    });
+  } else {
+    labelsAB = wLabels; dataABtotal = wTotal; dataABrepeat = wRepeat; dataABrate = wRate;
+  }
+
+  // ── Update Charts ──
+  function setChartData(chart, labels, datasetsData, noDataId) {
+    const hasData = labels.length > 0;
+    chart.canvas.style.display = hasData ? 'block' : 'none';
+    document.getElementById(noDataId).style.display = hasData ? 'none' : 'flex';
+    if (!hasData) return;
+    chart.data.labels = labels;
+    datasetsData.forEach((d,i) => { chart.data.datasets[i].data = d; });
+    chart.update('active');
+  }
+
+  setChartData(chartA, labelsAB, [dataABtotal, dataABrepeat], 'noDataA');
+  setChartData(chartB, labelsAB, [dataABrate], 'noDataB');
+  setChartData(chartC, mLabels, [mPre, mPost], 'noDataC');
+
+  // Chart D — manager filter
+  const hasD = mLabels.length > 0;
+  chartD.canvas.style.display = hasD ? 'block' : 'none';
+  document.getElementById('noDataD').style.display = hasD ? 'none' : 'flex';
+  if (hasD) {
+    chartD.data.labels = mLabels;
+    chartD.data.datasets.forEach(ds => {
+      const mgr = ds.label;
+      if (activeMgrs.includes(mgr)) {
+        ds.data = monthIdxs.map(i => MONTHLY.managers[mgr]?.[i] || 0);
+        ds.hidden = false;
+      } else {
+        ds.data = monthIdxs.map(()=>0);
+        ds.hidden = true;
+      }
+    });
+    chartD.update('active');
+  }
+
+  // Chart E — donut
+  const hasE = (totalAPAC + totalAMER) > 0;
+  chartE.canvas.style.display = hasE ? 'block' : 'none';
+  document.getElementById('noDataE').style.display = hasE ? 'none' : 'flex';
+  if (hasE) {
+    const total = totalAPAC + totalAMER;
+    chartE.data.datasets[0].data = [totalAPAC, totalAMER];
+    chartE.update('active');
+    document.getElementById('pctAPAC').textContent = Math.round(totalAPAC/total*100);
+    document.getElementById('pctAMER').textContent = Math.round(totalAMER/total*100);
+  }
+
+  setChartData(chartF, mLabels, [mPre, mPost], 'noDataF');
+
+  // Table title
+  document.getElementById('tableTitle').textContent =
+    `Repeat GHO Case Log · Showing sample of ${totalRepeat} flagged cases`;
+}
+
+// ═══════════════════════════════════════════════
+//  PRESET BUTTONS
+// ═══════════════════════════════════════════════
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const n = parseInt(btn.dataset.months);
+    const allKeys = MONTHS.map(m => m.key);
+    toEl.value   = '2026-05';
+    fromEl.value = allKeys[allKeys.length - n] || allKeys[0];
+    applyFilter();
+  });
+});
+
+// ── Input listeners ──
+[fromEl, toEl, granEl, mgrEl, regionEl].forEach(el => {
+  el.addEventListener('change', () => {
+    // Clamp: fromMonth must not exceed toMonth
+    if (fromEl.value > toEl.value) {
+      if (el === fromEl) toEl.value = fromEl.value;
+      else fromEl.value = toEl.value;
+    }
+    applyFilter();
+  });
+});
+
+// ── Reset ──
+document.getElementById('resetBtn').addEventListener('click', () => {
+  fromEl.value   = '2026-02';
+  toEl.value     = '2026-05';
+  granEl.value   = 'weekly';
+  mgrEl.value    = 'all';
+  regionEl.value = 'all';
+  applyFilter();
+});
+
+// ── Initial render ──
+applyFilter();
+</script>
+</body>
+</html>
